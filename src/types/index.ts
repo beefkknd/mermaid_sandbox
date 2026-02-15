@@ -29,6 +29,21 @@ export interface Step {
   state_delta?: StateDelta;
 }
 
+export interface TestCase {
+  id: string;
+  name: string;
+  description?: string;
+  color?: string; // hex color override
+  steps: Step[];
+}
+
+// Replaces the simple string value in activeNodes
+export interface NodeActivation {
+  action: string;
+  testCaseId?: string;
+  color?: string; // hex color override from test case
+}
+
 export interface LayoutConfig {
   direction?: "LR" | "RL" | "TB" | "BT";
   node_spacing?: number;
@@ -52,7 +67,8 @@ export interface RoutingResult {
 export interface ParsedGraph {
   graph: GraphDefinition;
   initial_state: Record<string, unknown>;
-  steps: Step[];
+  steps: Step[]; // legacy, still populated for backward compat
+  test_cases?: TestCase[]; // NEW
   layout?: LayoutConfig;
 }
 
@@ -62,6 +78,9 @@ export interface LogEntry {
   action: string;
   parallelGroup?: string;
   stateDelta?: StateDelta;
+  testCaseId?: string; // NEW
+  testCaseColor?: string; // NEW
+  testCaseName?: string; // NEW
 }
 
 export type PlaybackStatus = "idle" | "playing" | "paused";
@@ -71,7 +90,7 @@ export interface SandboxState {
   graph: ParsedGraph | null;
   currentStepIndex: number;
   stateHistory: Record<string, unknown>[];
-  activeNodes: Map<string, string>; // nodeId -> action
+  activeNodes: Map<string, NodeActivation>; // nodeId -> NodeActivation (CHANGED from Map<string, string>)
   activeEdges: Set<string>; // "from->to" keys of edges being traversed
   changedKeys: Set<string>; // state keys that changed in the last step
   logEntries: LogEntry[];
@@ -80,6 +99,8 @@ export interface SandboxState {
   yamlError: string | null;
   yamlText: string;
   theme: Theme;
+  selectedTestCases: string[]; // NEW — test case IDs checked; empty = all
+  availableTestCases: TestCase[]; // NEW — from current graph
 }
 
 export type SandboxAction =
@@ -91,4 +112,5 @@ export type SandboxAction =
   | { type: "PAUSE" }
   | { type: "SET_SPEED"; payload: number }
   | { type: "SET_YAML_ERROR"; payload: string | null }
-  | { type: "SET_THEME"; theme: Theme };
+  | { type: "SET_THEME"; theme: Theme }
+  | { type: "SELECT_TEST_CASES"; payload: string[] }; // NEW

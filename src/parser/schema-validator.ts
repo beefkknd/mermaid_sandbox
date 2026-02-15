@@ -1,3 +1,33 @@
+// Helper to validate a single step
+function validateStep(step: Record<string, unknown>, nodeIds: Set<string>, prefix: string): string | null {
+  const validActions = ["activate", "deactivate", "highlight", "error"];
+  if (!step.node || typeof step.node !== "string") {
+    return `${prefix}: missing or invalid 'node'`;
+  }
+  if (!nodeIds.has(step.node)) {
+    return `${prefix}: references unknown node '${step.node}'`;
+  }
+  if (step.action && !validActions.includes(step.action as string)) {
+    return `${prefix}: invalid action '${step.action}'`;
+  }
+  if (step.state_delta) {
+    if (typeof step.state_delta !== "object") {
+      return `${prefix}: state_delta must be an object`;
+    }
+    const delta = step.state_delta as Record<string, unknown>;
+    if (delta.add && typeof delta.add !== "object") {
+      return `${prefix}: state_delta.add must be an object`;
+    }
+    if (delta.update && typeof delta.update !== "object") {
+      return `${prefix}: state_delta.update must be an object`;
+    }
+    if (delta.remove && !Array.isArray(delta.remove)) {
+      return `${prefix}: state_delta.remove must be an array`;
+    }
+  }
+  return null;
+}
+
 export function validateSchema(data: Record<string, unknown>): string | null {
   // Top-level keys
   if (!data.graph || typeof data.graph !== "object") {
@@ -6,8 +36,12 @@ export function validateSchema(data: Record<string, unknown>): string | null {
   if (!("initial_state" in data)) {
     return "Missing 'initial_state' section";
   }
-  if (!Array.isArray(data.steps)) {
-    return "Missing or invalid 'steps' section (must be an array)";
+
+  // Either steps or test_cases must be present (but not neither)
+  const hasSteps = Array.isArray(data.steps);
+  const hasTestCases = Array.isArray(data.test_cases);
+  if (!hasSteps && !hasTestCases) {
+    return "Missing 'steps' or 'test_cases' section (one is required)";
   }
 
   const graph = data.graph as Record<string, unknown>;
@@ -79,33 +113,41 @@ export function validateSchema(data: Record<string, unknown>): string | null {
     }
   }
 
-  // Steps
-  const steps = data.steps as Array<Record<string, unknown>>;
-  const validActions = ["activate", "deactivate", "highlight", "error"];
-  for (let i = 0; i < steps.length; i++) {
-    const step = steps[i];
-    if (!step.node || typeof step.node !== "string") {
-      return `steps[${i}]: missing or invalid 'node'`;
+  // Steps (if present)
+  if (hasSteps) {
+    const steps = data.steps as Array<Record<string, unknown>>;
+    for (let i = 0; i < steps.length; i++) {
+      const error = validateStep(steps[i], nodeIds, `steps[${i}]`);
+      if (error) return error;
     }
-    if (!nodeIds.has(step.node as string)) {
-      return `steps[${i}]: references unknown node '${step.node}'`;
-    }
-    if (step.action && !validActions.includes(step.action as string)) {
-      return `steps[${i}]: invalid action '${step.action}'`;
-    }
-    if (step.state_delta) {
-      if (typeof step.state_delta !== "object") {
-        return `steps[${i}]: state_delta must be an object`;
+  }
+
+  // Test cases (if present)
+  if (hasTestCases) {
+    const testCases = data.test_cases as Array<Record<string, unknown>>;
+    const testCaseIds = new Set<string>();
+    for (let i = 0; i < testCases.length; i++) {
+      const tc = testCases[i];
+      if (!tc.id || typeof tc.id !== "string") {
+        return `test_cases[${i}]: missing or invalid 'id'`;
       }
-      const delta = step.state_delta as Record<string, unknown>;
-      if (delta.add && typeof delta.add !== "object") {
-        return `steps[${i}]: state_delta.add must be an object`;
+      if (testCaseIds.has(tc.id)) {
+        return `test_cases[${i}]: duplicate id '${tc.id}'`;
       }
-      if (delta.update && typeof delta.update !== "object") {
-        return `steps[${i}]: state_delta.update must be an object`;
+      testCaseIds.add(tc.id);
+      if (!tc.name || typeof tc.name !== "string") {
+        return `test_cases[${i}]: missing or invalid 'name'`;
       }
-      if (delta.remove && !Array.isArray(delta.remove)) {
-        return `steps[${i}]: state_delta.remove must be an array`;
+      if (tc.color && typeof tc.color !== "string") {
+        return `test_cases[${i}]: 'color' must be a string`;
+      }
+      if (!Array.isArray(tc.steps)) {
+        return `test_cases[${i}]: missing or invalid 'steps' (must be an array)`;
+      }
+      const tcSteps = tc.steps as Array<Record<string, unknown>>;
+      for (let j = 0; j < tcSteps.length; j++) {
+        const error = validateStep(tcSteps[j], nodeIds, `test_cases[${i}].steps[${j}]`);
+        if (error) return error;
       }
     }
   }

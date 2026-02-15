@@ -93,12 +93,28 @@ export function ActivityLog() {
                 }`}
               >
                 {entries.map((entry, i) => {
-                  const color = actionColors[entry.action] ?? "text-terminal-text";
+                  // Use test case color if available, otherwise use action color
+                  const color = entry.testCaseColor
+                    ? entry.testCaseColor
+                    : actionColors[entry.action] ?? "text-terminal-text";
                   const delta = formatDelta(entry);
                   return (
                     <div key={i} className="flex items-baseline gap-1.5 leading-tight">
                       <span className="text-[9px] text-terminal-dim w-3 shrink-0 text-right">{stepIdx}</span>
-                      <span className={`text-[10px] font-medium ${color} truncate`}>{entry.node}</span>
+                      {entry.testCaseName && (
+                        <span
+                          className="text-[8px] px-1 rounded shrink-0"
+                          style={{
+                            backgroundColor: `${entry.testCaseColor || color}26`,
+                            color: entry.testCaseColor || color,
+                          }}
+                        >
+                          {entry.testCaseName}
+                        </span>
+                      )}
+                      <span className="text-[10px] font-medium truncate" style={{ color }}>
+                        {entry.node}
+                      </span>
                       <span className="text-[9px] text-terminal-muted">{entry.action}</span>
                       {delta && (
                         <span className="text-[8px] text-terminal-dim truncate max-w-[100px]" title={delta}>

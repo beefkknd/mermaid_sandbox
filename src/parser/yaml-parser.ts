@@ -1,10 +1,20 @@
 import { parse } from "yaml";
-import type { ParsedGraph, LayoutConfig } from "../types";
+import type { ParsedGraph, LayoutConfig, TestCase, Step } from "../types";
 import { validateSchema } from "./schema-validator";
 
 export type ParseResult =
   | { ok: true; data: ParsedGraph }
   | { ok: false; error: string };
+
+function parseTestCase(tc: Record<string, unknown>): TestCase {
+  return {
+    id: tc.id as string,
+    name: tc.name as string,
+    description: tc.description as string | undefined,
+    color: tc.color as string | undefined,
+    steps: (tc.steps as Step[]) || [],
+  };
+}
 
 export function parseYaml(text: string): ParseResult {
   let raw: unknown;
@@ -24,10 +34,27 @@ export function parseYaml(text: string): ParseResult {
   }
 
   const data = raw as Record<string, unknown>;
+
+  // Parse test_cases if present
+  let testCases: TestCase[] | undefined;
+  if (Array.isArray(data.test_cases)) {
+    testCases = (data.test_cases as Record<string, unknown>[]).map(parseTestCase);
+  }
+
+  // For backward compat, flatten steps from test_cases or use direct steps
+  let steps: Step[];
+  if (testCases && testCases.length > 0) {
+    // Flatten all test case steps into one array for backward compat
+    steps = testCases.flatMap((tc) => tc.steps);
+  } else {
+    steps = data.steps as Step[];
+  }
+
   const result: ParsedGraph = {
     graph: data.graph as ParsedGraph["graph"],
     initial_state: data.initial_state as Record<string, unknown>,
-    steps: data.steps as ParsedGraph["steps"],
+    steps,
+    test_cases: testCases,
   };
 
   // Parse optional layout config

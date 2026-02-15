@@ -85,7 +85,7 @@ function GraphPanelInner() {
       ...node,
       data: {
         ...node.data,
-        action: activeNodes.get(node.id) ?? undefined,
+        activation: activeNodes.get(node.id) ?? undefined,
       },
     }));
   }, [nodes, activeNodes]);
@@ -94,12 +94,15 @@ function GraphPanelInner() {
     return edges.map((edge) => {
       const edgeKey = `${edge.source}->${edge.target}`;
       const isActive = activeEdges.has(edgeKey);
+      const sourceNode = activeNodes.get(edge.source);
+      const customColor = sourceNode?.color;
+      const activeColor = customColor || "#6c9fff";
       return {
         ...edge,
-        data: { ...edge.data, active: isActive },
+        data: { ...edge.data, active: isActive, color: customColor },
         markerEnd: {
           type: "arrowclosed" as const,
-          color: isActive ? "#6c9fff" : "#4a5568",
+          color: isActive ? activeColor : "#4a5568",
         },
       };
     });

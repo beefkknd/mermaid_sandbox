@@ -1,13 +1,12 @@
 import { useEffect, useRef } from "react";
-import { useSandboxState, useSandboxDispatch } from "../context/SandboxContext";
-import { resolveSteps } from "../engine/animation-engine";
+import { useSandboxState, useSandboxDispatch, getResolvedSteps } from "../context/SandboxContext";
 
 export function TimelineControls() {
   const state = useSandboxState();
   const dispatch = useSandboxDispatch();
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const totalSteps = state.graph ? resolveSteps(state.graph.steps).length : 0;
+  const totalSteps = getResolvedSteps(state).length;
   const currentStep = state.currentStepIndex;
   const isPlaying = state.playbackStatus === "playing";
   const atEnd = currentStep >= totalSteps - 1;

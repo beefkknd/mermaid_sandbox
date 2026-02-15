@@ -1,10 +1,11 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { motion } from "framer-motion";
+import type { NodeActivation } from "../../types";
 
 type CustomNodeData = {
   label: string;
   nodeType?: string;
-  action?: string;
+  activation?: NodeActivation;
   direction?: "LR" | "RL" | "TB" | "BT";
 };
 
@@ -43,8 +44,22 @@ const defaultStyle = {
 };
 
 export function CustomNode({ data }: NodeProps) {
-  const { label, nodeType, action } = data as CustomNodeData;
-  const style = action ? actionStyles[action] ?? defaultStyle : defaultStyle;
+  const { label, nodeType, activation } = data as CustomNodeData;
+  const action = activation?.action;
+  const customColor = activation?.color;
+
+  // Use custom color if provided, otherwise use action-based styles
+  const style = customColor
+    ? {
+        border: `${customColor}99`,
+        bg: `${customColor}26`,
+        glow: `shadow-lg ${customColor}33`,
+        text: customColor,
+      }
+    : action
+    ? actionStyles[action] ?? defaultStyle
+    : defaultStyle;
+
   const isActive = action && action !== "deactivate";
 
   return (
@@ -77,10 +92,17 @@ export function CustomNode({ data }: NodeProps) {
 
       <motion.div
         className={`border ${style.border} ${style.bg} ${style.glow} rounded-xl px-5 py-3 min-w-[90px] text-center`}
+        style={{
+          borderColor: style.border,
+          backgroundColor: style.bg,
+        }}
         animate={{ scale: isActive ? [1, 1.03, 1] : 1 }}
         transition={{ duration: 0.3, ease: "easeOut" }}
       >
-        <div className={`text-[11px] ${isActive ? "font-bold" : "font-medium"} ${style.text} leading-tight`}>
+        <div
+          className={`text-[11px] ${isActive ? "font-bold" : "font-medium"} leading-tight`}
+          style={{ color: style.text }}
+        >
           {label as string}
         </div>
         {(nodeType === "input" || nodeType === "output") && (

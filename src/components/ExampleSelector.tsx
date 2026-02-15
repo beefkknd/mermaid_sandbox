@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { useSandboxState, useSandboxDispatch, EXAMPLES } from "../context/SandboxContext";
 import { parseYaml } from "../parser/yaml-parser";
 import { YamlEditor } from "./YamlEditor";
+import { TestCaseSelector } from "./TestCaseSelector";
 
 export function ExampleSelector() {
   const { yamlText } = useSandboxState();
@@ -61,6 +62,8 @@ export function ExampleSelector() {
           </svg>
         </button>
       </div>
+
+      <TestCaseSelector />
 
       {showEditor && (
         <YamlEditor isOpen={showEditor} onClose={() => setShowEditor(false)} />

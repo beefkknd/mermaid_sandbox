@@ -23,6 +23,7 @@ export function CustomEdge({
   const isActive = d?.active as boolean | undefined;
   const edgeStyle = (d?.edgeStyle as string) ?? "step";
   const isBackEdge = d?.isBackEdge as boolean | undefined;
+  const customColor = d?.color as string | undefined;
 
   const pathArgs = {
     sourceX,
@@ -48,9 +49,11 @@ export function CustomEdge({
     });
   }
 
-  const strokeColor = isActive ? "#6c9fff" : "#4a5568";
+  const defaultActiveColor = "#6c9fff";
+  const activeColor = customColor || defaultActiveColor;
+  const strokeColor = isActive ? activeColor : "#4a5568";
   const strokeWidth = isActive ? 3 : 1;
-  const markerColor = isActive ? "#6c9fff" : "#4a5568";
+  const markerColor = isActive ? activeColor : "#4a5568";
 
   return (
     <>
@@ -59,7 +62,7 @@ export function CustomEdge({
           id={`${id}-glow`}
           path={edgePath}
           style={{
-            stroke: "#6c9fff",
+            stroke: activeColor,
             strokeWidth: 8,
             opacity: 0.12,
             filter: "blur(4px)",
@@ -78,7 +81,7 @@ export function CustomEdge({
         }}
       />
       {isActive && (
-        <circle r="3" fill="#6c9fff">
+        <circle r="3" fill={activeColor}>
           <animateMotion dur="0.6s" repeatCount="1" path={edgePath} />
         </circle>
       )}
@@ -89,10 +92,13 @@ export function CustomEdge({
               position: "absolute",
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
               pointerEvents: "all",
+              backgroundColor: isActive ? `${activeColor}26` : undefined,
+              borderColor: isActive ? `${activeColor}4d` : undefined,
+              color: isActive ? activeColor : undefined,
             }}
             className={`text-[9px] px-1.5 py-0.5 rounded-md tracking-wide transition-colors ${
               isActive
-                ? "bg-terminal-blue/15 text-terminal-blue border border-terminal-blue/30"
+                ? "border"
                 : "bg-terminal-surface/80 text-terminal-muted border border-terminal-border"
             }`}
           >

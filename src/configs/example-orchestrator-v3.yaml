@@ -1,0 +1,488 @@
+graph:
+  nodes:
+    - id: start
+      label: START
+      type: input
+    - id: question
+      label: Question
+    - id: orchestrator
+      label: Orchestrator
+    - id: send
+      label: Send
+    - id: sg1
+      label: common_help_desk
+    - id: explain_metadata
+      label: explain_metadata
+    - id: es_query_gen
+      label: es_query_gen
+    - id: es_query_exec
+      label: es_query_exec
+    - id: query_analysis
+      label: query_analysis
+    - id: join
+      label: Join
+    - id: final_response
+      label: Final Response
+    - id: end
+      label: END
+      type: output
+
+  edges:
+    # Main flow: start -> question -> orchestrator -> send -> subgoals
+    - from: start
+      to: question
+    - from: question
+      to: orchestrator
+
+    # Orchestrator dispatches to Send node
+    - from: orchestrator
+      to: send
+      label: "dispatch"
+
+    # Send fans out to subgoals
+    - from: send
+      to: sg1
+      label: "sg1"
+    - from: send
+      to: explain_metadata
+      label: "explain"
+    - from: send
+      to: es_query_gen
+      label: "gen"
+    - from: send
+      to: es_query_exec
+      label: "exec"
+    - from: send
+      to: query_analysis
+      label: "analysis"
+
+    # All subgoals converge at join
+    - from: sg1
+      to: join
+    - from: explain_metadata
+      to: join
+    - from: es_query_gen
+      to: join
+    - from: es_query_exec
+      to: join
+    - from: query_analysis
+      to: join
+
+    # Join returns to orchestrator
+    - from: join
+      to: orchestrator
+      condition: "incomplete"
+
+    # Send sends to final_response when complete
+    - from: send
+      to: final_response
+      condition: "all complete"
+
+    # Final response -> end
+    - from: final_response
+      to: end
+
+layout:
+  direction: LR
+  edge_style: step
+  node_spacing: 60
+  layer_spacing: 180
+
+initial_state:
+  intent: null
+  question: null
+  goals_pending: 0
+  goals_complete: 0
+  iteration: 0
+
+test_cases:
+  - id: tc1
+    name: "Simple Help Desk"
+    description: "User asks 'what's shipment'"
+    color: "#5ce0b8"
+    steps:
+      # Start
+      - node: start
+        action: activate
+        state_delta:
+          update:
+            intent: "user query received"
+
+      # Question received
+      - node: question
+        action: activate
+        state_delta:
+          update:
+            question: "what's shipment"
+
+      # Orchestrator dispatches sg1 via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            goals_pending: 1
+            iteration: 1
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "sg1"
+
+      - node: sg1
+        action: activate
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 1
+
+      - node: join
+        action: highlight
+        state_delta:
+          update:
+            goals_complete: 1
+
+      # Back to orchestrator - complete, now send to final_response via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            iteration: 2
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "final_response"
+
+      - node: final_response
+        action: activate
+        state_delta:
+          update:
+            intent: "completed"
+
+      - node: end
+        action: activate
+
+      # Final step: END highlighted, no edges
+      - node: end
+        action: highlight
+
+  - id: tc2
+    name: "Complex ES Query"
+    description: "User asks 'find me a shipment arrived yesterday'"
+    color: "#f97316"
+    steps:
+      # Start
+      - node: start
+        action: activate
+        state_delta:
+          update:
+            intent: "user query received"
+
+      # Question received
+      - node: question
+        action: activate
+        state_delta:
+          update:
+            question: "find me a shipment arrived yesterday"
+
+      # Iteration 1: Orchestrator dispatches explain_metadata via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            goals_pending: 1
+            iteration: 1
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "explain_metadata"
+
+      - node: explain_metadata
+        action: activate
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 1
+
+      - node: join
+        action: highlight
+        state_delta:
+          update:
+            goals_complete: 1
+
+      # Iteration 2: Orchestrator dispatches es_query_gen via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            goals_pending: 1
+            iteration: 2
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "es_query_gen"
+
+      - node: es_query_gen
+        action: activate
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 2
+
+      - node: join
+        action: highlight
+        state_delta:
+          update:
+            goals_complete: 2
+
+      # Iteration 3: Orchestrator dispatches es_query_exec via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            goals_pending: 1
+            iteration: 3
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "es_query_exec"
+
+      - node: es_query_exec
+        action: activate
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 3
+
+      - node: join
+        action: highlight
+        state_delta:
+          update:
+            goals_complete: 3
+
+      # Iteration 4: Orchestrator dispatches query_analysis via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            goals_pending: 1
+            iteration: 4
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "query_analysis"
+
+      - node: query_analysis
+        action: activate
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 4
+
+      - node: join
+        action: highlight
+        state_delta:
+          update:
+            goals_complete: 4
+
+      # All complete -> orchestrator sends to final_response via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            iteration: 5
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "final_response"
+
+      - node: final_response
+        action: activate
+        state_delta:
+          update:
+            intent: "completed"
+
+      - node: end
+        action: activate
+
+      # Final step: END highlighted, no edges
+      - node: end
+        action: highlight
+
+  - id: tc3
+    name: "Combined Flow"
+    description: "TC1 waits for TC2, then both proceed to end"
+    color: "#a78bfa"
+    steps:
+      # Batch 0: Both start
+      - node: start
+        action: activate
+        state_delta:
+          update:
+            intent: "user query received"
+
+      # Batch 1: Both receive questions
+      - node: question
+        action: activate
+        state_delta:
+          update:
+            question: "what's shipment / find me shipment yesterday"
+
+      # Batch 2: TC1 dispatches sg1, TC2 starts explain_metadata via Send (sequential to show edges)
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            goals_pending: 1
+            iteration: 1
+
+      # Send activates first - shows orchestrator -> send edge
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "sg1+explain_metadata"
+
+      # Then sg1 and explain_metadata activate in parallel - shows send -> sg1 and send -> explain_metadata edges
+      - node: sg1
+        action: activate
+        parallel_group: 1
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 1
+
+      - node: explain_metadata
+        action: activate
+        parallel_group: 1
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 1
+
+      - node: join
+        action: highlight
+        state_delta:
+          update:
+            goals_complete: 1
+
+      # Batch 3: TC1 waits at orchestrator, TC2 does es_query_gen via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            goals_pending: 1
+            iteration: 2
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "es_query_gen"
+
+      - node: es_query_gen
+        action: activate
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 2
+
+      - node: join
+        action: highlight
+        state_delta:
+          update:
+            goals_complete: 2
+
+      # Batch 4: TC1 waits, TC2 does es_query_exec via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            goals_pending: 1
+            iteration: 3
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "es_query_exec"
+
+      - node: es_query_exec
+        action: activate
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 3
+
+      - node: join
+        action: highlight
+        state_delta:
+          update:
+            goals_complete: 3
+
+      # Batch 5: TC1 waits, TC2 does query_analysis via Send
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            goals_pending: 1
+            iteration: 4
+
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "query_analysis"
+
+      - node: query_analysis
+        action: activate
+        state_delta:
+          update:
+            goals_pending: 0
+            goals_complete: 4
+
+      - node: join
+        action: highlight
+        state_delta:
+          update:
+            goals_complete: 4
+
+      # Batch 6: TC1 waits, TC2 returns to orchestrator (all complete)
+      - node: orchestrator
+        action: highlight
+        state_delta:
+          update:
+            iteration: 5
+
+      # Batch 7: Both go to final_response via Send
+      - node: send
+        action: activate
+        state_delta:
+          update:
+            dispatch: "final_response"
+
+      - node: final_response
+        action: activate
+        state_delta:
+          update:
+            intent: "completed"
+
+      # Batch 8: Both go to end
+      - node: end
+        action: activate
+
+      # Final step: END highlighted, no edges
+      - node: end
+        action: highlight

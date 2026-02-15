@@ -1,0 +1,195 @@
+graph:
+  nodes:
+    - id: start
+      label: START
+      type: input
+    - id: question
+      label: Question
+    - id: orchestrator
+      label: Orchestrator
+    - id: sg1
+      label: common_help_desk
+    - id: sg2
+      label: clarify_respond
+    - id: explain_metadata
+      label: explain_metadata
+    - id: es_query_gen
+      label: es_query_gen
+    - id: es_query_exec
+      label: es_query_exec
+    - id: query_analysis
+      label: query_analysis
+    - id: join
+      label: Join
+    - id: final_response
+      label: Final Response
+    - id: end
+      label: END
+      type: output
+
+  edges:
+    # Main flow: start -> question -> orchestrator
+    - from: start
+      to: question
+    - from: question
+      to: orchestrator
+
+    # Orchestrator fans out to all subgoals
+    - from: orchestrator
+      to: sg1
+      label: "Send(sg1)"
+    - from: orchestrator
+      to: sg2
+      label: "Send(sg2)"
+    - from: orchestrator
+      to: explain_metadata
+      label: "Send(explain)"
+    - from: orchestrator
+      to: es_query_gen
+      label: "Send(gen)"
+    - from: orchestrator
+      to: es_query_exec
+      label: "Send(exec)"
+    - from: orchestrator
+      to: query_analysis
+      label: "Send(analysis)"
+
+    # All subgoals converge at join
+    - from: sg1
+      to: join
+    - from: sg2
+      to: join
+    - from: explain_metadata
+      to: join
+    - from: es_query_gen
+      to: join
+    - from: es_query_exec
+      to: join
+    - from: query_analysis
+      to: join
+
+    # Join returns to orchestrator
+    - from: join
+      to: orchestrator
+      condition: "incomplete"
+
+    # Orchestrator sends to final_response when complete
+    - from: orchestrator
+      to: final_response
+      condition: "all complete"
+
+    # Final response -> end
+    - from: final_response
+      to: end
+
+layout:
+  direction: LR
+  edge_style: step
+  node_spacing: 60
+  layer_spacing: 180
+
+initial_state:
+  intent: null
+  question: null
+  goals_pending: 0
+  goals_complete: 0
+  iteration: 0
+
+steps:
+  # Start
+  - node: start
+    action: activate
+    state_delta:
+      update:
+        intent: "user query received"
+
+  # Question received
+  - node: question
+    action: activate
+    state_delta:
+      update:
+        question: "complex multi-step query"
+
+  # Iteration 1: Orchestrator dispatches sg1, sg2, explain_metadata
+  - node: orchestrator
+    action: highlight
+    state_delta:
+      update:
+        goals_pending: 3
+        iteration: 1
+
+  - node: sg1
+    action: activate
+    parallel_group: fanout1
+  - node: sg2
+    action: activate
+    parallel_group: fanout1
+  - node: explain_metadata
+    action: activate
+    parallel_group: fanout1
+    state_delta:
+      update:
+        goals_pending: 0
+        goals_complete: 3
+
+  - node: join
+    action: highlight
+    state_delta:
+      update:
+        goals_complete: 3
+
+  # Iteration 2: Orchestrator dispatches es_query_gen, es_query_exec
+  - node: orchestrator
+    action: highlight
+    state_delta:
+      update:
+        goals_pending: 2
+        iteration: 2
+
+  - node: es_query_gen
+    action: activate
+    parallel_group: fanout2
+  - node: es_query_exec
+    action: activate
+    parallel_group: fanout2
+    state_delta:
+      update:
+        goals_pending: 0
+        goals_complete: 5
+
+  - node: join
+    action: highlight
+    state_delta:
+      update:
+        goals_complete: 5
+
+  # Iteration 3: Orchestrator dispatches query_analysis
+  - node: orchestrator
+    action: highlight
+    state_delta:
+      update:
+        goals_pending: 1
+        iteration: 3
+
+  - node: query_analysis
+    action: activate
+    state_delta:
+      update:
+        goals_pending: 0
+        goals_complete: 6
+
+  - node: join
+    action: highlight
+    state_delta:
+      update:
+        goals_complete: 6
+
+  # All complete -> final_response -> end
+  - node: final_response
+    action: activate
+    state_delta:
+      update:
+        intent: "completed"
+
+  - node: end
+    action: activate

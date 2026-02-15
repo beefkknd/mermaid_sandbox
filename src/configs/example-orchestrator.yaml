@@ -1,0 +1,223 @@
+graph:
+  nodes:
+    - id: start
+      label: START
+      type: input
+    - id: reiterate
+      label: reiterate_intention
+    - id: orchestrator
+      label: Orchestrator
+    - id: sg1
+      label: common_help_desk
+    - id: sg2
+      label: clarify_respond
+    - id: sg3
+      label: explain_metadata
+    - id: sg4
+      label: query_analysis
+    - id: sg5
+      label: show_results
+    - id: sg6
+      label: analyze_results
+    - id: sg7
+      label: lookup_metadata
+    - id: sg8
+      label: run_query
+    - id: sg9
+      label: es_query_gen
+    - id: sg10
+      label: paginate_es_query
+    - id: join
+      label: join
+    - id: error_handler
+      label: error_handler
+    - id: final_response
+      label: final_response
+    - id: end
+      label: END
+      type: output
+
+  edges:
+    - from: start
+      to: reiterate
+    - from: reiterate
+      to: orchestrator
+    - from: orchestrator
+      to: sg1
+      label: "Send(sg1)"
+    - from: orchestrator
+      to: sg2
+      label: "Send(sg2)"
+    - from: orchestrator
+      to: sg3
+      label: "Send(sg3)"
+    - from: orchestrator
+      to: sg4
+      label: "Send(sg4)"
+    - from: orchestrator
+      to: sg5
+      label: "Send(sg5)"
+    - from: orchestrator
+      to: sg6
+      label: "Send(sg6)"
+    - from: orchestrator
+      to: sg7
+      label: "Send(sg7)"
+    - from: orchestrator
+      to: sg8
+      label: "Send(sg8)"
+    - from: orchestrator
+      to: sg9
+      label: "Send(sg9)"
+    - from: orchestrator
+      to: sg10
+      label: "Send(sg10)"
+    - from: sg1
+      to: join
+    - from: sg2
+      to: join
+    - from: sg3
+      to: join
+    - from: sg4
+      to: join
+    - from: sg5
+      to: join
+    - from: sg6
+      to: join
+    - from: sg7
+      to: join
+    - from: sg8
+      to: join
+    - from: sg9
+      to: join
+    - from: sg10
+      to: join
+    - from: orchestrator
+      to: error_handler
+      label: "error"
+    - from: error_handler
+      to: join
+    - from: join
+      to: orchestrator
+      condition: "incomplete"
+
+    # Orchestrator sends to final_response when complete
+    - from: orchestrator
+      to: final_response
+      condition: "all complete"
+
+    - from: final_response
+      to: end
+
+layout:
+  direction: LR
+  edge_style: step
+  node_spacing: 50
+  layer_spacing: 220
+
+initial_state:
+  intent: null
+  subgoals_pending: 0
+  subgoals_complete: 0
+  iteration: 0
+  error: null
+  result: null
+
+steps:
+  - node: start
+    action: activate
+    state_delta:
+      update:
+        intent: "user query received"
+
+  - node: reiterate
+    action: activate
+    state_delta:
+      update:
+        intent: "clarified intent"
+        iteration: 1
+
+  - node: orchestrator
+    action: highlight
+    state_delta:
+      update:
+        subgoals_pending: 10
+
+  - node: sg1
+    action: activate
+    parallel_group: fanout
+  - node: sg2
+    action: activate
+    parallel_group: fanout
+  - node: sg3
+    action: activate
+    parallel_group: fanout
+  - node: sg4
+    action: activate
+    parallel_group: fanout
+  - node: sg5
+    action: activate
+    parallel_group: fanout
+  - node: sg6
+    action: activate
+    parallel_group: fanout
+  - node: sg7
+    action: activate
+    parallel_group: fanout
+  - node: sg8
+    action: activate
+    parallel_group: fanout
+  - node: sg9
+    action: activate
+    parallel_group: fanout
+  - node: sg10
+    action: activate
+    parallel_group: fanout
+    state_delta:
+      update:
+        subgoals_pending: 0
+        subgoals_complete: 7
+
+  - node: join
+    action: highlight
+    state_delta:
+      update:
+        subgoals_complete: 7
+
+  - node: orchestrator
+    action: highlight
+    state_delta:
+      update:
+        iteration: 2
+        subgoals_pending: 3
+
+  - node: sg4
+    action: activate
+    parallel_group: fanout2
+  - node: sg5
+    action: activate
+    parallel_group: fanout2
+  - node: sg6
+    action: activate
+    parallel_group: fanout2
+    state_delta:
+      update:
+        subgoals_pending: 0
+
+  - node: join
+    action: highlight
+    state_delta:
+      update:
+        subgoals_complete: 10
+
+  - node: final_response
+    action: activate
+    state_delta:
+      update:
+        result: "aggregated response"
+
+  - node: end
+    action: activate
+    state_delta:
+      update:
+        intent: "completed"

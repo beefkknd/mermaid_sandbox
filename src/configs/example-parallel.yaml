@@ -1,0 +1,64 @@
+graph:
+  nodes:
+    - id: gateway
+      label: API Gateway
+      type: input
+    - id: user_svc
+      label: User Service
+    - id: order_svc
+      label: Order Service
+    - id: merge
+      label: Merge Results
+    - id: respond
+      label: Respond
+      type: output
+
+  edges:
+    - from: gateway
+      to: user_svc
+    - from: gateway
+      to: order_svc
+    - from: user_svc
+      to: merge
+    - from: order_svc
+      to: merge
+    - from: merge
+      to: respond
+
+initial_state:
+  user_data: null
+  order_data: null
+  merged: null
+
+steps:
+  - node: gateway
+    action: activate
+    state_delta:
+      update:
+        status: dispatching
+
+  - node: user_svc
+    action: activate
+    parallel_group: fetch
+    state_delta:
+      update:
+        user_data: { name: "Alice" }
+
+  - node: order_svc
+    action: activate
+    parallel_group: fetch
+    state_delta:
+      update:
+        order_data: { total: 42.00 }
+
+  - node: merge
+    action: highlight
+    state_delta:
+      update:
+        merged: { user: "Alice", total: 42.00 }
+
+  - node: respond
+    action: activate
+    state_delta:
+      update:
+        status: complete

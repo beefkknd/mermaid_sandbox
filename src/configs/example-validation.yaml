@@ -1,0 +1,73 @@
+graph:
+  nodes:
+    - id: input
+      label: User Input
+      type: input
+    - id: validate
+      label: Validate
+    - id: clarify
+      label: Clarify
+    - id: process
+      label: Process
+    - id: done
+      label: Complete
+      type: output
+
+  edges:
+    - from: input
+      to: validate
+    - from: validate
+      to: process
+      condition: "valid"
+    - from: validate
+      to: clarify
+      condition: "!valid"
+    - from: clarify
+      to: input
+      label: "retry"
+    - from: process
+      to: done
+
+initial_state:
+  input_text: ""
+  valid: false
+  attempts: 0
+
+steps:
+  - node: input
+    action: activate
+    state_delta:
+      update:
+        input_text: "hello wrld"
+        attempts: 1
+
+  - node: validate
+    action: error
+    state_delta:
+      update:
+        valid: false
+
+  - node: clarify
+    action: activate
+
+  - node: input
+    action: activate
+    state_delta:
+      update:
+        input_text: "hello world"
+        attempts: 2
+
+  - node: validate
+    action: highlight
+    state_delta:
+      update:
+        valid: true
+
+  - node: process
+    action: activate
+
+  - node: done
+    action: activate
+    state_delta:
+      update:
+        status: complete
