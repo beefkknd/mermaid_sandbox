@@ -1,0 +1,46 @@
+---
+config:
+  layout: elk
+---
+flowchart LR
+    START(("START")) --> reiterate_intention["reiterate_intention"]
+    reiterate_intention --> Orchestrator{"Orchestrator"}
+    Orchestrator -- Send(sg1) --> common_help_desk["common_help_desk"]
+    Orchestrator -- Send(sg2) --> clarify_respond["clarify_respond"]
+    Orchestrator -- Send(sg3) --> explain_metadata["explain_metadata"]
+    Orchestrator -- Send(sg4) --> query_analysis["query_analysis"]
+    Orchestrator -- Send(sg5) --> show_results["show_results"]
+    Orchestrator -- Send(sg6) --> analyze_results["analyze_results"]
+    Orchestrator -- Send(sg7) --> lookup_metadata["lookup_metadata"]
+    Orchestrator -- Send(sg8) --> run_query["run_query"]
+    Orchestrator -- Send(sg9) --> es_query_gen["es_query_gen"]
+    Orchestrator -- Send(sg10) --> paginate_es_query["paginate_es_query"]
+    common_help_desk --> join[["join"]]
+    clarify_respond --> join
+    explain_metadata --> join
+    query_analysis --> join
+    show_results --> join
+    analyze_results --> join
+    lookup_metadata --> join
+    run_query --> join
+    es_query_gen --> join
+    paginate_es_query --> join
+    join -- incomplete sub_goals --> Orchestrator
+    join -- all complete --> final_response["final_response"]
+    Orchestrator -- error --> error_handler["error_handler"]
+    error_handler --> join
+    final_response --> END(("END"))
+
+    style Orchestrator fill:#E8D5E0,stroke:#333
+    style clarify_respond fill:#FFE0B2,stroke:#333
+    style explain_metadata fill:#B2DFDB,stroke:#333
+    style query_analysis fill:#FFF9C4,stroke:#333
+    style show_results fill:#FFF9C4,stroke:#333
+    style analyze_results fill:#FFF9C4,stroke:#333
+    style lookup_metadata fill:#B2DFDB,stroke:#333
+    style run_query fill:#FFE0B2,stroke:#333
+    style es_query_gen fill:#B2EBF2,stroke:#333
+    style paginate_es_query fill:#B2EBF2,stroke:#333
+    style join fill:#D5E8D5,stroke:#333
+    style final_response fill:#FFCDD2,stroke:#333
+    style error_handler fill:#FFCDD2,stroke:#333

@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@theme {
+  --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", "Cascadia Code", monospace;
+  --font-display: "Share Tech Mono", "JetBrains Mono", monospace;
+  --color-terminal-green: #5ce0b8;
+  --color-terminal-cyan: #6cc7f6;
+  --color-terminal-yellow: #fbbf24;
+  --color-terminal-red: #f87171;
+  --color-terminal-blue: #6c9fff;
+  --color-terminal-dim: #6b7280;
+  --color-terminal-bg: #1a1a2e;
+  --color-terminal-surface: #16163a;
+  --color-terminal-border: #2a2a4a;
+  --color-terminal-text: #e2e8f0;
+  --color-terminal-muted: #8b95a5;
+}
+
+* {
+  font-family: var(--font-mono);
+}
+
+body {
+  background: var(--color-terminal-bg);
+  color: var(--color-terminal-text);
+  font-size: 12px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Theme overrides */
+.theme-light {
+  --color-terminal-green: #059669;
+  --color-terminal-cyan: #0891b2;
+  --color-terminal-yellow: #d97706;
+  --color-terminal-red: #dc2626;
+  --color-terminal-blue: #2563eb;
+  --color-terminal-dim: #9ca3af;
+  --color-terminal-bg: #b0b0b0;
+  --color-terminal-surface: #c8c8c8;
+  --color-terminal-border: #a0a0a0;
+  --color-terminal-text: #1e293b;
+  --color-terminal-muted: #555555;
+}
+
+.theme-light body,
+.theme-light {
+  background: #b0b0b0;
+  color: #1e293b;
+}
+
+.theme-none {
+  --color-terminal-bg: transparent;
+  --color-terminal-surface: transparent;
+  --color-terminal-border: rgba(255,255,255,0.1);
+  --color-terminal-text: #e2e8f0;
+}
+
+.theme-none body,
+.theme-none {
+  background: transparent;
+}
+
+/* Frosted glass */
+.glass {
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  background: rgba(26, 26, 46, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+}
+
+.theme-light .glass {
+  background: rgba(180, 180, 180, 0.75);
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.theme-none .glass {
+  background: rgba(26, 26, 46, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.theme-light ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.1);
+}
+.theme-light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+/* Range input */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  background: var(--color-terminal-border);
+  outline: none;
+  border-radius: 1px;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  background: var(--color-terminal-blue);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* Override react-json-view-lite */
+.react-json-view--string {
+  color: var(--color-terminal-green) !important;
+}
+.react-json-view--int, .react-json-view--float {
+  color: var(--color-terminal-cyan) !important;
+}
+.react-json-view--bool {
+  color: var(--color-terminal-yellow) !important;
+}
+.react-json-view--null {
+  color: var(--color-terminal-muted) !important;
+}
+
+/* react-flow overrides */
+.react-flow__node {
+  font-family: var(--font-mono) !important;
+  font-size: 11px !important;
+}
+.react-flow__attribution {
+  display: none !important;
+}
