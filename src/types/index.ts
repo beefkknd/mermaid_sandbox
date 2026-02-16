@@ -54,8 +54,13 @@ export interface LayoutConfig {
 export interface PortAssignment {
   sourceHandle: string;
   targetHandle: string;
-  sourcePort: { x: number; y: number };
-  targetPort: { x: number; y: number };
+  /** Shared trunk coordinate for convergence/divergence bundling */
+  trunk?: {
+    /** The axis the trunk runs along: "x" means vertical trunk line at x=value (LR), "y" means horizontal trunk line at y=value (TB) */
+    axis: "x" | "y";
+    /** The coordinate value of the trunk line */
+    value: number;
+  };
 }
 
 export interface RoutingResult {

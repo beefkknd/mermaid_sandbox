@@ -16,7 +16,6 @@ export interface LayoutResult {
   nodes: LayoutNode[];
   reversedEdges: Set<string>; // "from->to" keys of edges that were reversed for cycle breaking
   portAssignments: Map<string, PortAssignment>; // edge key -> port assignment
-  nodeSizes: Map<string, { width: number; height: number }>;
 }
 
 const DEFAULT_CONFIG: Required<LayoutConfig> = {
@@ -25,10 +24,6 @@ const DEFAULT_CONFIG: Required<LayoutConfig> = {
   layer_spacing: 200,
   edge_style: "step",
 };
-
-// Default node dimensions (used when actual size is not measured)
-const DEFAULT_NODE_WIDTH = 90;
-const DEFAULT_NODE_HEIGHT = 36;
 
 /**
  * Sugiyama-style layered graph layout with enhancements.
@@ -219,12 +214,6 @@ export function layoutGraph(
   const dummyMap = new Map(dummyNodes.map((n) => [n.id, n]));
   const result: LayoutNode[] = [];
   const positionOf = new Map<string, { x: number; y: number }>();
-  const nodeSizes = new Map<string, { width: number; height: number }>();
-
-  // Initialize node sizes
-  for (const n of nodes) {
-    nodeSizes.set(n.id, { width: DEFAULT_NODE_WIDTH, height: DEFAULT_NODE_HEIGHT });
-  }
 
   const isHorizontal = cfg.direction === "LR" || cfg.direction === "RL";
 
@@ -289,21 +278,18 @@ export function layoutGraph(
   const portAssignments = assignPorts(
     edges,
     result,
-    nodeSizes,
     cfg.direction
   );
 
-  return { nodes: result, reversedEdges, portAssignments, nodeSizes };
+  return { nodes: result, reversedEdges, portAssignments };
 }
 
 /**
  * Assign port handles to each edge based on relative node positions.
- * Includes port spreading to avoid edges merging at the same point.
  */
 export function assignPorts(
   edges: GraphEdge[],
   layoutNodes: LayoutNode[],
-  nodeSizes: Map<string, { width: number; height: number }>,
   direction: string
 ): Map<string, PortAssignment> {
   const portAssignments = new Map<string, PortAssignment>();
@@ -314,8 +300,6 @@ export function assignPorts(
     edge: GraphEdge;
     sourceNode: LayoutNode;
     targetNode: LayoutNode;
-    sourceSize: { width: number; height: number };
-    targetSize: { width: number; height: number };
     sourceSide: string;
     targetSide: string;
   }
@@ -329,9 +313,6 @@ export function assignPorts(
     const targetNode = nodeMap.get(e.to);
 
     if (!sourceNode || !targetNode) continue;
-
-    const sourceSize = nodeSizes.get(e.from) ?? { width: DEFAULT_NODE_WIDTH, height: DEFAULT_NODE_HEIGHT };
-    const targetSize = nodeSizes.get(e.to) ?? { width: DEFAULT_NODE_WIDTH, height: DEFAULT_NODE_HEIGHT };
 
     // Determine relative position
     const dx = targetNode.x - sourceNode.x;
@@ -390,112 +371,66 @@ export function assignPorts(
       edge: e,
       sourceNode,
       targetNode,
-      sourceSize,
-      targetSize,
       sourceSide,
       targetSide,
     });
   }
 
-  // Group edges by (nodeId, side) for port spreading
-  const sourceSideMap = new Map<string, EdgeSideInfo[]>();
-  const targetSideMap = new Map<string, EdgeSideInfo[]>();
+  // Second pass: build port assignments (handle IDs only — React Flow computes coordinates)
+  // Group edges by shared source or shared target for trunk routing
+  const bySource = new Map<string, EdgeSideInfo[]>(); // sourceId → edges
+  const byTarget = new Map<string, EdgeSideInfo[]>(); // targetId → edges
 
   for (const info of edgeInfos) {
-    const sourceKey = `${info.sourceNode.id}:${info.sourceSide}`;
-    const targetKey = `${info.targetNode.id}:${info.targetSide}`;
-
-    if (!sourceSideMap.has(sourceKey)) sourceSideMap.set(sourceKey, []);
-    if (!targetSideMap.has(targetKey)) targetSideMap.set(targetKey, []);
-
-    sourceSideMap.get(sourceKey)!.push(info);
-    targetSideMap.get(targetKey)!.push(info);
+    const sk = info.sourceNode.id;
+    const tk = info.targetNode.id;
+    if (!bySource.has(sk)) bySource.set(sk, []);
+    if (!byTarget.has(tk)) byTarget.set(tk, []);
+    bySource.get(sk)!.push(info);
+    byTarget.get(tk)!.push(info);
   }
 
-  // Helper to calculate spread offset
-  function getSpreadOffset(
-    index: number,
-    total: number,
-    sideLength: number
-  ): number {
-    if (total <= 1) return 0;
-    const spacing = sideLength / (total + 1);
-    return (index + 1) * spacing - sideLength / 2;
-  }
+  for (const info of edgeInfos) {
+    let trunk: PortAssignment["trunk"] = undefined;
 
-  // Get the side length for calculating offsets
-  function getSideLength(size: { width: number; height: number }, side: string): number {
-    // Top/bottom sides use width, left/right sides use height
-    if (side === "source-top" || side === "target-top" ||
-        side === "source-bottom" || side === "target-bottom") {
-      return size.width;
+    const isHorizontal = direction === "LR" || direction === "RL";
+    const sourceGroup = bySource.get(info.sourceNode.id) ?? [];
+    const targetGroup = byTarget.get(info.targetNode.id) ?? [];
+
+    // Prefer the group with more edges; if equal, prefer convergence (target group)
+    if (targetGroup.length >= 2 && targetGroup.length >= sourceGroup.length) {
+      // Convergence: trunk is vertical line between sources and target
+      if (isHorizontal) {
+        const maxSourceX = Math.max(...targetGroup.map(e => e.sourceNode.x));
+        const trunkX = Math.round((maxSourceX + info.targetNode.x) / 2);
+        trunk = { axis: "x", value: trunkX };
+      } else {
+        // TB/BT: trunk is horizontal line
+        const maxSourceY = Math.max(...targetGroup.map(e => e.sourceNode.y));
+        const trunkY = Math.round((maxSourceY + info.targetNode.y) / 2);
+        trunk = { axis: "y", value: trunkY };
+      }
+    } else if (sourceGroup.length >= 2) {
+      // Divergence: trunk is vertical/horizontal line between source and targets
+      if (isHorizontal) {
+        const minTargetX = Math.min(...sourceGroup.map(e => e.targetNode.x));
+        const trunkX = Math.round((info.sourceNode.x + minTargetX) / 2);
+        trunk = { axis: "x", value: trunkX };
+      } else {
+        const minTargetY = Math.min(...sourceGroup.map(e => e.targetNode.y));
+        const trunkY = Math.round((info.sourceNode.y + minTargetY) / 2);
+        trunk = { axis: "y", value: trunkY };
+      }
     }
-    return size.height;
-  }
-
-  // Second pass: calculate port positions with spreading
-  for (const info of edgeInfos) {
-    const sourceKey = `${info.sourceNode.id}:${info.sourceSide}`;
-    const targetKey = `${info.targetNode.id}:${info.targetSide}`;
-
-    const sourceGroup = sourceSideMap.get(sourceKey) ?? [];
-    const targetGroup = targetSideMap.get(targetKey) ?? [];
-
-    const sourceIndex = sourceGroup.indexOf(info);
-    const targetIndex = targetGroup.indexOf(info);
-
-    const sourceSideLength = getSideLength(info.sourceSize, info.sourceSide);
-    const targetSideLength = getSideLength(info.targetSize, info.targetSide);
-
-    const sourceOffset = getSpreadOffset(sourceIndex, sourceGroup.length, sourceSideLength);
-    const targetOffset = getSpreadOffset(targetIndex, targetGroup.length, targetSideLength);
-
-    // Calculate port positions with spread offsets
-    const sourcePort = getPortPosition(info.sourceNode, info.sourceSize, info.sourceSide, sourceOffset);
-    const targetPort = getPortPosition(info.targetNode, info.targetSize, info.targetSide, targetOffset);
 
     portAssignments.set(info.key, {
       sourceHandle: info.sourceSide,
       targetHandle: info.targetSide,
-      sourcePort,
-      targetPort,
+      trunk,
     });
   }
 
   return portAssignments;
-}
-
-/**
- * Calculate the port position based on node position, size, and side.
- * @param node - The layout node
- * @param size - The node dimensions
- * @param side - The side (source-top, target-bottom, etc.)
- * @param offset - Optional offset along the node edge for port spreading (positive = right/down, negative = left/up)
- */
-export function getPortPosition(
-  node: LayoutNode,
-  size: { width: number; height: number },
-  side: string,
-  offset: number = 0
-): { x: number; y: number } {
-  // React Flow uses top-left corner for node.position
-  // Convert to edge-based coordinates
-  switch (side) {
-    case "source-top":
-    case "target-top":
-      return { x: node.x + size.width / 2 + offset, y: node.y };
-    case "source-bottom":
-    case "target-bottom":
-      return { x: node.x + size.width / 2 + offset, y: node.y + size.height };
-    case "source-left":
-    case "target-left":
-      return { x: node.x, y: node.y + size.height / 2 + offset };
-    case "source-right":
-    case "target-right":
-      return { x: node.x + size.width, y: node.y + size.height / 2 + offset };
-    default:
-      return { x: node.x + size.width / 2, y: node.y + size.height / 2 };
-  }
 }
 
 /**

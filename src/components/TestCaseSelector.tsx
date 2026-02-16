@@ -5,11 +5,6 @@ export function TestCaseSelector() {
   const { availableTestCases, selectedTestCases } = useSandboxState();
   const dispatch = useSandboxDispatch();
 
-  // If no test cases available, don't render anything
-  if (!availableTestCases || availableTestCases.length === 0) {
-    return null;
-  }
-
   const handleToggle = useCallback((testCaseId: string) => {
     // Mutually exclusive: clicking a test case selects only that one
     // Clicking the already-selected one deselects it (empty = all)
@@ -31,6 +26,11 @@ export function TestCaseSelector() {
     }
     return selectedTestCases.includes(testCaseId);
   };
+
+  // If no test cases available, don't render anything
+  if (!availableTestCases || availableTestCases.length === 0) {
+    return null;
+  }
 
   return (
     <div className="glass px-2 py-1.5 flex items-center gap-2">

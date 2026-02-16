@@ -6,6 +6,85 @@ import {
   type EdgeProps,
 } from "@xyflow/react";
 
+const BORDER_RADIUS = 8;
+
+function buildTrunkPath(
+  sx: number, sy: number,
+  tx: number, ty: number,
+  trunk: { axis: "x" | "y"; value: number }
+): { path: string; labelX: number; labelY: number } | null {
+  const r = BORDER_RADIUS;
+
+  // Verify trunk is between source and target
+  if (trunk.axis === "x") {
+    const minX = Math.min(sx, tx);
+    const maxX = Math.max(sx, tx);
+    if (trunk.value <= minX || trunk.value >= maxX) {
+      // Trunk is outside the source-target range — fall back to direct path
+      return null;
+    }
+  } else {
+    const minY = Math.min(sy, ty);
+    const maxY = Math.max(sy, ty);
+    if (trunk.value <= minY || trunk.value >= maxY) {
+      return null;
+    }
+  }
+
+  if (trunk.axis === "x") {
+    // Vertical trunk at trunk.value
+    const trunkX = trunk.value;
+    const dy = ty - sy;
+    const dirY = dy > 0 ? 1 : dy < 0 ? -1 : 0;
+
+    if (dirY === 0) {
+      // Same Y — simple horizontal with a bump through trunk
+      return {
+        path: `M ${sx},${sy} L ${tx},${ty}`,
+        labelX: (sx + tx) / 2,
+        labelY: sy,
+      };
+    }
+
+    // Horizontal to trunk, then vertical along trunk, then horizontal to target
+    // With rounded corners at the two bends
+    const path = [
+      `M ${sx},${sy}`,
+      `L ${trunkX - r},${sy}`,
+      `Q ${trunkX},${sy} ${trunkX},${sy + dirY * r}`,
+      `L ${trunkX},${ty - dirY * r}`,
+      `Q ${trunkX},${ty} ${trunkX + r},${ty}`,
+      `L ${tx},${ty}`,
+    ].join(" ");
+
+    return { path, labelX: trunkX, labelY: (sy + ty) / 2 };
+  } else {
+    // Horizontal trunk at trunk.value
+    const trunkY = trunk.value;
+    const dx = tx - sx;
+    const dirX = dx > 0 ? 1 : dx < 0 ? -1 : 0;
+
+    if (dirX === 0) {
+      return {
+        path: `M ${sx},${sy} L ${tx},${ty}`,
+        labelX: sx,
+        labelY: (sy + ty) / 2,
+      };
+    }
+
+    const path = [
+      `M ${sx},${sy}`,
+      `L ${sx},${trunkY - dirX * r}`,
+      `Q ${sx},${trunkY} ${sx + dirX * r},${trunkY}`,
+      `L ${tx - dirX * r},${trunkY}`,
+      `Q ${tx},${trunkY} ${tx},${trunkY + r}`,
+      `L ${tx},${ty}`,
+    ].join(" ");
+
+    return { path, labelX: (sx + tx) / 2, labelY: trunkY };
+  }
+}
+
 export function CustomEdge({
   id,
   sourceX,
@@ -24,22 +103,14 @@ export function CustomEdge({
   const edgeStyle = (d?.edgeStyle as string) ?? "step";
   const isBackEdge = d?.isBackEdge as boolean | undefined;
   const customColor = d?.color as string | undefined;
-
-  // Use spread port coordinates if available, otherwise fall back to React Flow's handle positions
-  const sourcePortData = d?.sourcePort as { x: number; y: number } | undefined;
-  const targetPortData = d?.targetPort as { x: number; y: number } | undefined;
-
-  const overrideSourceX = sourcePortData ? sourcePortData.x : sourceX;
-  const overrideSourceY = sourcePortData ? sourcePortData.y : sourceY;
-  const overrideTargetX = targetPortData ? targetPortData.x : targetX;
-  const overrideTargetY = targetPortData ? targetPortData.y : targetY;
+  const trunk = d?.trunk as { axis: "x" | "y"; value: number } | undefined;
 
   const pathArgs = {
-    sourceX: overrideSourceX,
-    sourceY: overrideSourceY,
+    sourceX,
+    sourceY,
     sourcePosition,
-    targetX: overrideTargetX,
-    targetY: overrideTargetY,
+    targetX,
+    targetY,
     targetPosition,
   };
 
@@ -47,7 +118,23 @@ export function CustomEdge({
   let labelX: number;
   let labelY: number;
 
-  if (edgeStyle === "bezier") {
+  // Try trunk-based path for bundled edges (not bezier, not back-edges)
+  if (trunk && edgeStyle !== "bezier" && !isBackEdge) {
+    const result = buildTrunkPath(sourceX, sourceY, targetX, targetY, trunk);
+    if (result) {
+      edgePath = result.path;
+      labelX = result.labelX;
+      labelY = result.labelY;
+    } else {
+      // Fall back to getSmoothStepPath if trunk is out of range
+      const offset = isBackEdge ? 40 : 0;
+      [edgePath, labelX, labelY] = getSmoothStepPath({
+        ...pathArgs,
+        borderRadius: 8,
+        offset,
+      });
+    }
+  } else if (edgeStyle === "bezier") {
     [edgePath, labelX, labelY] = getBezierPath(pathArgs);
   } else {
     const offset = isBackEdge ? 40 : 0;

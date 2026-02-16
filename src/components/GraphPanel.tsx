@@ -65,8 +65,7 @@ function GraphPanelInner() {
           active: false,
           edgeStyle,
           isBackEdge: layoutResult.reversedEdges.has(edgeKey),
-          sourcePort: portAssignment?.sourcePort,
-          targetPort: portAssignment?.targetPort,
+          trunk: portAssignment?.trunk,
         },
         markerEnd: { type: "arrowclosed" as const, color: "#4a5568" },
       };
@@ -104,7 +103,6 @@ function GraphPanelInner() {
       const newPorts = assignPorts(
         graph.graph.edges,
         currentLayoutNodes,
-        layoutResult.nodeSizes,
         direction
       );
 
@@ -119,14 +117,13 @@ function GraphPanelInner() {
             targetHandle: port.targetHandle,
             data: {
               ...edge.data,
-              sourcePort: port.sourcePort,
-              targetPort: port.targetPort,
+              trunk: port.trunk,
             },
           };
         })
       );
     },
-    [graph, layoutResult, nodes, direction, setEdges]
+    [graph, nodes, direction, setEdges]
   );
 
   const displayNodes = useMemo(() => {
