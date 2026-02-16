@@ -1,4 +1,4 @@
-import { useMemo, useEffect } from "react";
+import { useMemo, useEffect, useCallback } from "react";
 import {
   ReactFlow,
   Background,
@@ -13,7 +13,7 @@ import "@xyflow/react/dist/style.css";
 import { useSandboxState } from "../context/SandboxContext";
 import { CustomNode } from "./nodes/CustomNode";
 import { CustomEdge } from "./nodes/CustomEdge";
-import { layoutGraph } from "../engine/layout-engine";
+import { layoutGraph, assignPorts, type LayoutNode } from "../engine/layout-engine";
 import type { LayoutConfig } from "../types";
 
 const nodeTypes = { custom: CustomNode };
@@ -65,6 +65,8 @@ function GraphPanelInner() {
           active: false,
           edgeStyle,
           isBackEdge: layoutResult.reversedEdges.has(edgeKey),
+          sourcePort: portAssignment?.sourcePort,
+          targetPort: portAssignment?.targetPort,
         },
         markerEnd: { type: "arrowclosed" as const, color: "#4a5568" },
       };
@@ -79,6 +81,53 @@ function GraphPanelInner() {
     setEdges(initialEdges);
     setTimeout(() => fitView({ padding: 0.3 }), 50);
   }, [initialNodes, initialEdges, setNodes, setEdges, fitView]);
+
+  // Recalculate port assignments when a node is dragged
+  const onNodeDragStop = useCallback(
+    (_event: React.MouseEvent, _draggedNode: Node) => {
+      if (!graph || !layoutResult) return;
+
+      // Build layout nodes from current RF positions
+      const currentLayoutNodes: LayoutNode[] = nodes
+        .filter((n) => {
+          const layoutNode = layoutResult.nodes.find((ln) => ln.id === n.id);
+          return layoutNode && !layoutNode.isDummy;
+        })
+        .map((n) => ({
+          id: n.id,
+          label: (n.data as Record<string, unknown>).label as string,
+          x: n.position.x,
+          y: n.position.y,
+          layer: 0,
+        }));
+
+      const newPorts = assignPorts(
+        graph.graph.edges,
+        currentLayoutNodes,
+        layoutResult.nodeSizes,
+        direction
+      );
+
+      setEdges((currentEdges) =>
+        currentEdges.map((edge) => {
+          const edgeKey = `${edge.source}->${edge.target}`;
+          const port = newPorts.get(edgeKey);
+          if (!port) return edge;
+          return {
+            ...edge,
+            sourceHandle: port.sourceHandle,
+            targetHandle: port.targetHandle,
+            data: {
+              ...edge.data,
+              sourcePort: port.sourcePort,
+              targetPort: port.targetPort,
+            },
+          };
+        })
+      );
+    },
+    [graph, layoutResult, nodes, direction, setEdges]
+  );
 
   const displayNodes = useMemo(() => {
     return nodes.map((node) => ({
@@ -126,6 +175,7 @@ function GraphPanelInner() {
         edges={displayEdges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onNodeDragStop={onNodeDragStop}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView

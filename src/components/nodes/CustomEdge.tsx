@@ -25,12 +25,21 @@ export function CustomEdge({
   const isBackEdge = d?.isBackEdge as boolean | undefined;
   const customColor = d?.color as string | undefined;
 
+  // Use spread port coordinates if available, otherwise fall back to React Flow's handle positions
+  const sourcePortData = d?.sourcePort as { x: number; y: number } | undefined;
+  const targetPortData = d?.targetPort as { x: number; y: number } | undefined;
+
+  const overrideSourceX = sourcePortData ? sourcePortData.x : sourceX;
+  const overrideSourceY = sourcePortData ? sourcePortData.y : sourceY;
+  const overrideTargetX = targetPortData ? targetPortData.x : targetX;
+  const overrideTargetY = targetPortData ? targetPortData.y : targetY;
+
   const pathArgs = {
-    sourceX,
-    sourceY,
+    sourceX: overrideSourceX,
+    sourceY: overrideSourceY,
     sourcePosition,
-    targetX,
-    targetY,
+    targetX: overrideTargetX,
+    targetY: overrideTargetY,
     targetPosition,
   };
 

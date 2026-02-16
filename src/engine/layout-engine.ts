@@ -1,6 +1,6 @@
 import type { GraphNode, GraphEdge, LayoutConfig, PortAssignment } from "../types";
 
-interface LayoutNode {
+export interface LayoutNode {
   id: string;
   label: string;
   type?: string;
@@ -298,8 +298,9 @@ export function layoutGraph(
 
 /**
  * Assign port handles to each edge based on relative node positions.
+ * Includes port spreading to avoid edges merging at the same point.
  */
-function assignPorts(
+export function assignPorts(
   edges: GraphEdge[],
   layoutNodes: LayoutNode[],
   nodeSizes: Map<string, { width: number; height: number }>,
@@ -308,6 +309,20 @@ function assignPorts(
   const portAssignments = new Map<string, PortAssignment>();
   const nodeMap = new Map(layoutNodes.map((n) => [n.id, n]));
 
+  interface EdgeSideInfo {
+    key: string;
+    edge: GraphEdge;
+    sourceNode: LayoutNode;
+    targetNode: LayoutNode;
+    sourceSize: { width: number; height: number };
+    targetSize: { width: number; height: number };
+    sourceSide: string;
+    targetSide: string;
+  }
+
+  const edgeInfos: EdgeSideInfo[] = [];
+
+  // First pass: determine sides for all edges
   for (const e of edges) {
     const key = `${e.from}->${e.to}`;
     const sourceNode = nodeMap.get(e.from);
@@ -370,13 +385,78 @@ function assignPorts(
       }
     }
 
-    // Calculate port positions
-    const sourcePort = getPortPosition(sourceNode, sourceSize, sourceSide);
-    const targetPort = getPortPosition(targetNode, targetSize, targetSide);
+    edgeInfos.push({
+      key,
+      edge: e,
+      sourceNode,
+      targetNode,
+      sourceSize,
+      targetSize,
+      sourceSide,
+      targetSide,
+    });
+  }
 
-    portAssignments.set(key, {
-      sourceHandle: sourceSide,
-      targetHandle: targetSide,
+  // Group edges by (nodeId, side) for port spreading
+  const sourceSideMap = new Map<string, EdgeSideInfo[]>();
+  const targetSideMap = new Map<string, EdgeSideInfo[]>();
+
+  for (const info of edgeInfos) {
+    const sourceKey = `${info.sourceNode.id}:${info.sourceSide}`;
+    const targetKey = `${info.targetNode.id}:${info.targetSide}`;
+
+    if (!sourceSideMap.has(sourceKey)) sourceSideMap.set(sourceKey, []);
+    if (!targetSideMap.has(targetKey)) targetSideMap.set(targetKey, []);
+
+    sourceSideMap.get(sourceKey)!.push(info);
+    targetSideMap.get(targetKey)!.push(info);
+  }
+
+  // Helper to calculate spread offset
+  function getSpreadOffset(
+    index: number,
+    total: number,
+    sideLength: number
+  ): number {
+    if (total <= 1) return 0;
+    const spacing = sideLength / (total + 1);
+    return (index + 1) * spacing - sideLength / 2;
+  }
+
+  // Get the side length for calculating offsets
+  function getSideLength(size: { width: number; height: number }, side: string): number {
+    // Top/bottom sides use width, left/right sides use height
+    if (side === "source-top" || side === "target-top" ||
+        side === "source-bottom" || side === "target-bottom") {
+      return size.width;
+    }
+    return size.height;
+  }
+
+  // Second pass: calculate port positions with spreading
+  for (const info of edgeInfos) {
+    const sourceKey = `${info.sourceNode.id}:${info.sourceSide}`;
+    const targetKey = `${info.targetNode.id}:${info.targetSide}`;
+
+    const sourceGroup = sourceSideMap.get(sourceKey) ?? [];
+    const targetGroup = targetSideMap.get(targetKey) ?? [];
+
+    const sourceIndex = sourceGroup.indexOf(info);
+    const targetIndex = targetGroup.indexOf(info);
+
+    const sourceSideLength = getSideLength(info.sourceSize, info.sourceSide);
+    const targetSideLength = getSideLength(info.targetSize, info.targetSide);
+
+    const sourceOffset = getSpreadOffset(sourceIndex, sourceGroup.length, sourceSideLength);
+    const targetOffset = getSpreadOffset(targetIndex, targetGroup.length, targetSideLength);
+
+    // Calculate port positions with spread offsets
+    const sourcePort = getPortPosition(info.sourceNode, info.sourceSize, info.sourceSide, sourceOffset);
+    const targetPort = getPortPosition(info.targetNode, info.targetSize, info.targetSide, targetOffset);
+
+    portAssignments.set(info.key, {
+      sourceHandle: info.sourceSide,
+      targetHandle: info.targetSide,
       sourcePort,
       targetPort,
     });
@@ -387,30 +467,34 @@ function assignPorts(
 
 /**
  * Calculate the port position based on node position, size, and side.
+ * @param node - The layout node
+ * @param size - The node dimensions
+ * @param side - The side (source-top, target-bottom, etc.)
+ * @param offset - Optional offset along the node edge for port spreading (positive = right/down, negative = left/up)
  */
-function getPortPosition(
+export function getPortPosition(
   node: LayoutNode,
   size: { width: number; height: number },
-  side: string
+  side: string,
+  offset: number = 0
 ): { x: number; y: number } {
-  const halfWidth = size.width / 2;
-  const halfHeight = size.height / 2;
-
+  // React Flow uses top-left corner for node.position
+  // Convert to edge-based coordinates
   switch (side) {
     case "source-top":
     case "target-top":
-      return { x: node.x, y: node.y - halfHeight };
+      return { x: node.x + size.width / 2 + offset, y: node.y };
     case "source-bottom":
     case "target-bottom":
-      return { x: node.x, y: node.y + halfHeight };
+      return { x: node.x + size.width / 2 + offset, y: node.y + size.height };
     case "source-left":
     case "target-left":
-      return { x: node.x - halfWidth, y: node.y };
+      return { x: node.x, y: node.y + size.height / 2 + offset };
     case "source-right":
     case "target-right":
-      return { x: node.x + halfWidth, y: node.y };
+      return { x: node.x + size.width, y: node.y + size.height / 2 + offset };
     default:
-      return { x: node.x, y: node.y };
+      return { x: node.x + size.width / 2, y: node.y + size.height / 2 };
   }
 }
 
